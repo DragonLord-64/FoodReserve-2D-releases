@@ -39,6 +39,16 @@
     window.addEventListener("resize", fitViewport);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", fitViewport);
     canvas.addEventListener("contextmenu", event => event.preventDefault());
+    // Ctrl is the crouch key, so Ctrl+R, Ctrl+D, Ctrl+1-4 and the like must reach the game, not the browser.
+    // Copy, cut, paste and undo stay with the browser so an invite code can still be pasted. Chrome never lets a
+    // page block Ctrl+W, Ctrl+T, Ctrl+N or Ctrl+Tab outside fullscreen; the game binds none of them.
+    const browserKeys = new Set(["c", "v", "x", "z"]);
+    window.addEventListener("keydown", event => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      if (!event.shiftKey && !event.altKey && browserKeys.has(event.key.toLowerCase())) return;
+      event.preventDefault();
+    }, { capture: true });
+    window.addEventListener("wheel", event => { if (event.ctrlKey) event.preventDefault(); }, { capture: true, passive: false });
     fitViewport();
     const cacheBust = "?v=" + encodeURIComponent("20261213225648");
     const config = {
