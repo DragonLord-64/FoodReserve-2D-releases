@@ -15,12 +15,13 @@
     #status { max-width: 32rem; overflow-wrap: anywhere; }
     #fullscreen { position: absolute; left: calc(16px + env(safe-area-inset-left)); top: calc(84px + env(safe-area-inset-top)); padding: 8px 14px; border: 0; border-radius: 6px; background: rgba(14, 20, 30, .82); color: #fff; font: 16px system-ui, sans-serif; cursor: pointer; }
     #fullscreen[hidden] { display: none; }
+    #fullscreen small { display: block; font-size: 12px; opacity: .8; }
   </style>
 </head>
 <body>
   <main id="game">
     <canvas id="unity-canvas" tabindex="-1" aria-label="Food Reserve multiplayer game"></canvas>
-    <button id="fullscreen" type="button" hidden title="Fullscreen keeps Ctrl and every other key in the game">⛶ Fullscreen</button>
+    <button id="fullscreen" type="button" hidden title="Fullscreen keeps Ctrl+W and every other key in the game">⛶ Fullscreen<small>needed for Ctrl+W</small></button>
     <div id="loading" role="status"><strong>Food Reserve</strong><span id="status">Loading the world…</span><progress id="progress" max="1" value="0"></progress></div>
   </main>
   <script>
@@ -44,7 +45,8 @@
     canvas.addEventListener("contextmenu", event => event.preventDefault());
     // Ctrl is the crouch key, so Ctrl+R, Ctrl+D, Ctrl+1-4 and the like must reach the game, not the browser.
     // Copy, cut, paste and undo stay with the browser so an invite code can still be pasted. Chrome never lets a
-    // page block Ctrl+W, Ctrl+T, Ctrl+N or Ctrl+Tab outside fullscreen; the game binds none of them.
+    // page block Ctrl+W, Ctrl+T, Ctrl+N or Ctrl+Tab outside fullscreen, and Ctrl+W (crouch while aiming up) is
+    // part of play, so the page goes fullscreen with Keyboard Lock on the first click into the game.
     const browserKeys = new Set(["c", "v", "x", "z"]);
     window.addEventListener("keydown", event => {
       if (!(event.ctrlKey || event.metaKey)) return;
@@ -57,9 +59,17 @@
     const fullscreen = document.getElementById("fullscreen");
     const game = document.getElementById("game");
     const canFullscreen = !!(game.requestFullscreen && document.fullscreenEnabled);
-    fullscreen.addEventListener("click", async () => {
+    async function enterFullscreen() {
       try { await game.requestFullscreen({ navigationUI: "hide" }); } catch (error) { console.warn("Fullscreen refused", error); }
       canvas.focus();
+    }
+    fullscreen.addEventListener("click", enterFullscreen);
+    // The first click or tap into the loaded game also enters fullscreen; after leaving it, the button brings it back.
+    let autoFullscreen = canFullscreen;
+    canvas.addEventListener("pointerdown", () => {
+      if (!autoFullscreen || !loading.hidden || document.fullscreenElement) return;
+      autoFullscreen = false;
+      enterFullscreen();
     });
     document.addEventListener("fullscreenchange", async () => {
       const active = !!document.fullscreenElement;
