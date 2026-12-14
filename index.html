@@ -13,11 +13,14 @@
     #loading[hidden] { display: none; }
     progress { width: min(70vw, 320px); height: 18px; accent-color: #a2c99c; }
     #status { max-width: 32rem; overflow-wrap: anywhere; }
+    #fullscreen { position: absolute; left: calc(16px + env(safe-area-inset-left)); top: calc(84px + env(safe-area-inset-top)); padding: 8px 14px; border: 0; border-radius: 6px; background: rgba(14, 20, 30, .82); color: #fff; font: 16px system-ui, sans-serif; cursor: pointer; }
+    #fullscreen[hidden] { display: none; }
   </style>
 </head>
 <body>
   <main id="game">
     <canvas id="unity-canvas" tabindex="-1" aria-label="Food Reserve multiplayer game"></canvas>
+    <button id="fullscreen" type="button" hidden title="Fullscreen keeps Ctrl and every other key in the game">⛶ Fullscreen</button>
     <div id="loading" role="status"><strong>Food Reserve</strong><span id="status">Loading the world…</span><progress id="progress" max="1" value="0"></progress></div>
   </main>
   <script>
@@ -49,8 +52,26 @@
       event.preventDefault();
     }, { capture: true });
     window.addEventListener("wheel", event => { if (event.ctrlKey) event.preventDefault(); }, { capture: true, passive: false });
+    // Fullscreen with Keyboard Lock is the only way a page may also keep Ctrl+W, Ctrl+T, Ctrl+N and Ctrl+Tab
+    // (Chrome and Edge). Holding Esc still leaves fullscreen.
+    const fullscreen = document.getElementById("fullscreen");
+    const game = document.getElementById("game");
+    const canFullscreen = !!(game.requestFullscreen && document.fullscreenEnabled);
+    fullscreen.addEventListener("click", async () => {
+      try { await game.requestFullscreen({ navigationUI: "hide" }); } catch (error) { console.warn("Fullscreen refused", error); }
+      canvas.focus();
+    });
+    document.addEventListener("fullscreenchange", async () => {
+      const active = !!document.fullscreenElement;
+      fullscreen.hidden = active || !canFullscreen || !loading.hidden;
+      if (active && navigator.keyboard && navigator.keyboard.lock) {
+        try { await navigator.keyboard.lock(); } catch (error) { console.warn("Keyboard lock refused", error); }
+      } else if (!active && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
+      fitViewport();
+      canvas.focus();
+    });
     fitViewport();
-    const cacheBust = "?v=" + encodeURIComponent("20261213225648");
+    const cacheBust = "?v=" + encodeURIComponent("20261214001055");
     const config = {
       dataUrl: "Build/Web.data" + cacheBust,
       frameworkUrl: "Build/Web.framework.js" + cacheBust,
@@ -58,7 +79,7 @@
       streamingAssetsUrl: "StreamingAssets",
       companyName: "FoodReserve",
       productName: "FoodReserve 2D",
-      productVersion: "20261213225648",
+      productVersion: "20261214001055",
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       showBanner: (message, type) => { if (type === "error") showError(message); else console.warn(message); }
     };
@@ -66,7 +87,7 @@
     loader.src = "Build/Web.loader.js" + cacheBust;
     loader.onerror = () => showError("Could not download the game loader.");
     loader.onload = () => createUnityInstance(canvas, config, value => { progress.value = value; })
-      .then(() => { loading.hidden = true; canvas.focus(); })
+      .then(() => { loading.hidden = true; fullscreen.hidden = !canFullscreen; canvas.focus(); })
       .catch(showError);
     document.body.appendChild(loader);
   </script>
